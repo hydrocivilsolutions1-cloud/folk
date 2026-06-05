@@ -1,0 +1,14 @@
+[
+  { "slug": "fiction",    "name": "Fiction",      "icon": "book-2",           "description": "Novels, short stories, and imaginative works" },
+  { "slug": "nonfiction", "name": "Non-Fiction",  "icon": "bulb",             "description": "Biographies, memoirs, essays, and factual writing" },
+  { "slug": "academic",   "name": "Academic",     "icon": "school",           "description": "Textbooks, research papers, and study guides" },
+  { "slug": "children",   "name": "Children",     "icon": "mood-smile",       "description": "Picture books, early readers, and young adult" },
+  { "slug": "business",   "name": "Business",     "icon": "briefcase",        "description": "Entrepreneurship, management, and finance" },
+  { "slug": "religion",   "name": "Religion",     "icon": "heart",            "description": "Faith, spirituality, and theology" },
+  { "slug": "science",    "name": "Science",      "icon": "microscope",       "description": "Physics, biology, chemistry, and technology" },
+  { "slug": "history",    "name": "History",      "icon": "clock-history",    "description": "World history, African history, and biographies" },
+  { "slug": "technology", "name": "Technology",   "icon": "cpu",              "description": "Programming, IT, and digital skills" },
+  { "slug": "health",     "name": "Health",       "icon": "heartbeat",        "description": "Medicine, wellness, and fitness" },
+  { "slug": "law",        "name": "Law",           "icon": "gavel",            "description": "Legal texts, constitutional law, and rights" },
+  { "slug": "other",      "name": "Other",         "icon": "dots",             "description": "Miscellaneous and uncategorised books" }
+]

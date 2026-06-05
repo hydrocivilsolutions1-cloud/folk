@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>My Dashboard — BookHive</title>
+  <link rel="stylesheet" href="/src/style.css"/>
+</head>
+<body>
+<div id="main-navbar"></div>
+<div id="welcome-banner" class="welcome-banner">
+  <div class="container">
+    <h1 id="welcome-title">Welcome back!</h1>
+    <p>Manage your orders, wishlist and profile</p>
+    <div class="banner-stats" id="banner-stats">
+      <span class="banner-stat-pill"><i class="ti ti-package"></i> <strong id="stat-orders">—</strong> Orders</span>
+      <span class="banner-stat-pill"><i class="ti ti-heart"></i> <strong id="stat-wishlist">—</strong> Wishlist</span>
+      <span class="banner-stat-pill"><i class="ti ti-coin"></i> <strong id="stat-spent">—</strong> Spent</span>
+    </div>
+  </div>
+</div>
+<div class="layout-with-sidebar">
+  <nav class="sidebar">
+    <a href="#orders" class="sidebar-link active" onclick="showTab('orders',this)"><i class="ti ti-package"></i> My Orders</a>
+    <a href="#wishlist" class="sidebar-link" onclick="showTab('wishlist',this)"><i class="ti ti-heart"></i> Wishlist</a>
+    <a href="#profile" class="sidebar-link" onclick="showTab('profile',this)"><i class="ti ti-user"></i> Profile</a>
+    <div style="margin-top:auto;padding-top:1rem">
+      <button class="sidebar-link" onclick="window.signOutNow()" style="width:100%;text-align:left"><i class="ti ti-logout"></i> Sign Out</button>
+    </div>
+  </nav>
+  <main class="main-content">
+    <div id="tab-orders">
+      <h2 style="margin-bottom:1.25rem">My Orders</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Order</th><th>Date</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+          <tbody id="orders-table"><tr><td colspan="5" style="text-align:center;color:var(--gray-500)">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="tab-wishlist" style="display:none">
+      <h2 style="margin-bottom:1.25rem">My Wishlist</h2>
+      <div id="wishlist-grid" class="books-grid"></div>
+    </div>
+    <div id="tab-profile" style="display:none">
+      <h2 style="margin-bottom:1.25rem">My Profile</h2>
+      <div class="card" style="max-width:520px">
+        <div class="form-group"><label class="form-label">Full Name</label><input type="text" id="p-name" class="form-input"/></div>
+        <div class="form-group"><label class="form-label">Email</label><input type="email" id="p-email" class="form-input" disabled/></div>
+        <div class="form-group"><label class="form-label">Role</label><input type="text" id="p-role" class="form-input" disabled/></div>
+        <button class="btn btn-primary" onclick="saveProfile()"><i class="ti ti-check"></i> Save Changes</button>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="main-footer"></div>
+<div id="bottom-nav"></div>
+<script type="module">
+import { renderNavbar, renderFooter, renderBottomNav } from "/src/js/navbar.js";
+import { supabase } from "/src/js/supabase.js";
+import { requireAuth, getUserSafe } from "/src/js/auth.js";
+import { formatPrice, formatDate, formatStatus, createBookCard } from "/src/js/utils.js";
+import { showToast } from "/src/js/cart.js";
+
+renderNavbar(); renderFooter(); renderBottomNav("profile");
+const session = await requireAuth();
+if (!session) throw new Error("Not logged in");
+
+// Everyone is now a seller — redirect to unified dashboard
+window.location.href = "/seller/dashboard.html";
+const user = await getUserSafe("seller");
+
+if (user) {
+  document.getElementById("welcome-title").textContent = `Welcome back, ${user.full_name?.split(" ")[0] || "Reader"}!`;
+  document.getElementById("p-name").value = user.full_name||"";
+  document.getElementById("p-email").value = user.email||"";
+  document.getElementById("p-role").value = user.role||"buyer";
+  loadStats(user.id);
+  loadOrders(user.id);
+}
+
+async function loadStats(uid) {
+  const [{ count: orders }, { count: wishlist }, { data: spent }] = await Promise.all([
+    supabase.from("orders").select("id",{count:"exact",head:true}).eq("buyer_id",uid),
+    supabase.from("wishlists").select("id",{count:"exact",head:true}).eq("user_id",uid),
+    supabase.from("orders").select("total_amount").eq("buyer_id",uid).eq("status","completed")
+  ]);
+  document.getElementById("stat-orders").textContent = orders||0;
+  document.getElementById("stat-wishlist").textContent = wishlist||0;
+  document.getElementById("stat-spent").textContent = formatPrice((spent||[]).reduce((s,o)=>s+Number(o.total_amount),0));
+}
+
+async function loadOrders(uid) {
+  const { data } = await supabase.from("orders").select("*").eq("buyer_id",uid).order("created_at",{ascending:false});
+  const tb = document.getElementById("orders-table");
+  if (!data || !data.length) { tb.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--gray-500)">No orders yet</td></tr>'; return; }
+  tb.innerHTML = data.map(o=>`<tr><td style="font-family:var(--font-heading);font-weight:600">#${o.id.slice(0,8)}</td><td>${formatDate(o.created_at)}</td><td style="font-family:var(--font-heading);font-weight:700;color:var(--sky-dark)">${formatPrice(o.total_amount)}</td><td>${formatStatus(o.status)}</td><td><a href="/success.html?ref=${o.payment_reference}" class="btn btn-outline btn-sm">View</a></td></tr>`).join("");
+}
+
+window.showTab = (tab, el) => {
+  ["orders","wishlist","profile"].forEach(t => { document.getElementById("tab-"+t).style.display = t===tab?"block":"none"; });
+  document.querySelectorAll(".sidebar-link").forEach(l => l.classList.remove("active"));
+  el.classList.add("active");
+  if (tab === "wishlist") loadWishlist();
+};
+
+async function loadWishlist() {
+  const { data } = await supabase.from("wishlists").select("*,books(*)").eq("user_id",user.id);
+  const grid = document.getElementById("wishlist-grid");
+  if (!data || !data.length) { grid.innerHTML = '<div class="empty-state"><i class="ti ti-heart"></i><p>Your wishlist is empty</p></div>'; return; }
+  grid.innerHTML = data.map(w => w.books ? createBookCard(w.books) : "").join("");
+}
+
+window.saveProfile = async () => {
+  const name = document.getElementById("p-name").value.trim();
+  const { error } = await supabase.from("users").update({ full_name: name }).eq("id", user.id);
+  if (error) showToast("Error saving: "+error.message,"error");
+  else showToast("Profile updated!","success");
+};
+</script>
+</body>
+</html>

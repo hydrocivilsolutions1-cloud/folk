@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>BookHive — Malawi's Book Marketplace</title>
+  <meta name="description" content="Browse and buy digital and physical books from Malawian sellers."/>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
+  <link rel="stylesheet" href="/src/style.css"/>
+</head>
+<body>
+<div id="main-navbar"></div>
+
+<section class="hero">
+  <div class="container">
+    <h1 class="hero-title">Knowledge lives here.</h1>
+    <p class="hero-sub">Malawi's largest marketplace for digital and physical books.</p>
+    <div class="hero-search">
+      <input type="text" id="search-input" placeholder="Search books, authors, categories…" onkeydown="if(event.key==='Enter')doSearch()"/>
+      <button onclick="doSearch()"><i class="ti ti-search"></i> Search</button>
+    </div>
+    <div class="hero-ctas">
+      <a href="/shop.html" class="btn btn-white">Browse Books</a>
+      <a href="/auth.html?tab=register" class="btn btn-white-outline">Sell Your Books</a>
+    </div>
+  </div>
+</section>
+
+<div class="stats-bar">
+  <div class="container">
+    <div id="platform-stats">
+      <div class="stat-pill"><i class="ti ti-books"></i> <strong>—</strong> Books</div>
+      <div class="stat-pill"><i class="ti ti-store"></i> <strong>—</strong> Sellers</div>
+      <div class="stat-pill"><i class="ti ti-users"></i> Readers</div>
+      <div class="stat-pill"><i class="ti ti-check"></i> <strong>—</strong> Sold</div>
+    </div>
+  </div>
+</div>
+
+<section class="section" style="background:white">
+  <div class="container">
+    <div class="section-header">
+      <span class="section-title">Browse by Category</span>
+      <a href="/shop.html" class="see-all"><i class="ti ti-adjustments-horizontal"></i> All</a>
+    </div>
+    <div class="categories-grid" id="categories-grid">
+      <a href="/shop.html?category=fiction" class="category-tile"><div class="category-icon-wrap"><i class="ti ti-book-2"></i></div><span>Fiction</span></a>
+      <a href="/shop.html?category=nonfiction" class="category-tile"><div class="category-icon-wrap"><i class="ti ti-bulb"></i></div><span>Non-Fiction</span></a>
+      <a href="/shop.html?category=academic" class="category-tile"><div class="category-icon-wrap"><i class="ti ti-school"></i></div><span>Academic</span></a>
+      <a href="/shop.html?category=children" class="category-tile"><div class="category-icon-wrap"><i class="ti ti-mood-smile"></i></div><span>Children</span></a>
+      <a href="/shop.html?category=business" class="category-tile"><div class="category-icon-wrap"><i class="ti ti-briefcase"></i></div><span>Business</span></a>
+      <a href="/shop.html?category=religion" class="category-tile"><div class="category-icon-wrap"><i class="ti ti-heart"></i></div><span>Religion</span></a>
+      <a href="/shop.html?category=science" class="category-tile"><div class="category-icon-wrap"><i class="ti ti-microscope"></i></div><span>Science</span></a>
+      <a href="/shop.html?category=history" class="category-tile"><div class="category-icon-wrap"><i class="ti ti-clock-history"></i></div><span>History</span></a>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <span class="section-title">Featured Books</span>
+      <a href="/shop.html?featured=true" class="see-all">See all <i class="ti ti-arrow-right"></i></a>
+    </div>
+    <div id="featured-books" class="books-grid"></div>
+  </div>
+</section>
+
+<section class="section" style="background:white">
+  <div class="container">
+    <div class="section-header">
+      <span class="section-title">New Arrivals</span>
+      <a href="/shop.html?sort=newest" class="see-all">See all <i class="ti ti-arrow-right"></i></a>
+    </div>
+    <div id="new-arrivals" class="books-grid"></div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <div class="section-header">
+      <span class="section-title">Bestsellers</span>
+      <a href="/shop.html?sort=bestseller" class="see-all">See all <i class="ti ti-arrow-right"></i></a>
+    </div>
+    <div id="bestsellers" class="books-grid"></div>
+  </div>
+</section>
+
+<section class="section" style="background:linear-gradient(135deg,var(--sky),var(--sky-dark))">
+  <div class="container" style="text-align:center;color:white">
+    <i class="ti ti-heart" style="font-size:2.5rem;display:block;margin-bottom:1rem"></i>
+    <h2 style="color:white;margin-bottom:0.5rem">Support the Reading Culture</h2>
+    <p style="color:rgba(255,255,255,0.85);max-width:480px;margin:0 auto 1.5rem">Your donation helps us provide books to schools and communities across Malawi.</p>
+    <a href="/donate.html" class="btn btn-white">Donate Now</a>
+  </div>
+</section>
+
+<section class="section" style="background:white">
+  <div class="container">
+    <div class="section-header"><span class="section-title">Recent Donors</span></div>
+    <div class="donor-section">
+      <div class="donors-grid" id="donors-grid">
+        <div class="donor-card"><strong>Community Supporter</strong><p style="font-size:0.85rem;color:var(--gray-500);margin-top:0.25rem">Thank you for your generous donation!</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="main-footer"></div>
+<div id="bottom-nav"></div>
+
+<script type="module">
+import { renderNavbar, renderFooter, renderBottomNav } from "/src/js/navbar.js";
+import { supabase } from "/src/js/supabase.js";
+import { createBookCard, loadPlatformStats } from "/src/js/utils.js";
+
+renderNavbar("home"); renderFooter(); renderBottomNav("home");
+loadPlatformStats();
+
+async function loadSection(id, query) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = '<div class="loading-skeleton"><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div></div>';
+  const { data } = await query;
+  if (!data || !data.length) { el.innerHTML = '<div class="empty-state"><i class="ti ti-books"></i><p>No books yet</p></div>'; return; }
+  el.innerHTML = data.map(createBookCard).join("");
+}
+
+// Featured: prefer featured=true books, fall back to newest if none exist
+(async () => {
+  const el = document.getElementById("featured-books");
+  if (!el) return;
+  el.innerHTML = '<div class="loading-skeleton"><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div></div>';
+  let { data } = await supabase.from("books").select("*").eq("status","approved").eq("featured",true).limit(8);
+  if (!data || !data.length) {
+    ({ data } = await supabase.from("books").select("*").eq("status","approved").order("created_at",{ascending:false}).limit(8));
+  }
+  el.innerHTML = data && data.length ? data.map(createBookCard).join("") : '<div class="empty-state"><i class="ti ti-books"></i><p>No books yet</p></div>';
+})();
+
+loadSection("new-arrivals", supabase.from("books").select("*").eq("status","approved").order("created_at",{ascending:false}).limit(8));
+
+// Bestsellers: prefer bestseller=true, fall back to highest rated
+(async () => {
+  const el = document.getElementById("bestsellers");
+  if (!el) return;
+  el.innerHTML = '<div class="loading-skeleton"><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div></div>';
+  let { data } = await supabase.from("books").select("*").eq("status","approved").eq("bestseller",true).limit(8);
+  if (!data || !data.length) {
+    ({ data } = await supabase.from("books").select("*").eq("status","approved").order("average_rating",{ascending:false}).limit(8));
+  }
+  el.innerHTML = data && data.length ? data.map(createBookCard).join("") : '<div class="empty-state"><i class="ti ti-books"></i><p>No books yet</p></div>';
+})();
+
+supabase.from("donations").select("*").order("created_at",{ascending:false}).limit(6).then(({data}) => {
+  const g = document.getElementById("donors-grid");
+  if (!g || !data || !data.length) return;
+  g.innerHTML = data.map(d => `<div class="donor-card"><strong>${d.anonymous?"Anonymous":d.donor_name||"Kind Donor"}</strong><div style="color:var(--sky-dark);font-family:var(--font-heading);font-weight:700;font-size:0.9rem;margin:0.25rem 0">MWK ${Number(d.amount||0).toLocaleString()}</div>${d.message?`<p style="font-size:0.85rem;color:var(--gray-500)">"${d.message}"</p>`:""}</div>`).join("");
+});
+
+supabase.from("categories").select("*").eq("visible",true).limit(8).then(({data}) => {
+  if (!data || !data.length) return;
+  const g = document.getElementById("categories-grid");
+  if (!g) return;
+  g.innerHTML = data.map(c => `<a href="/shop.html?category=${c.slug}" class="category-tile"><div class="category-icon-wrap"><i class="ti ti-${c.icon||'book'}"></i></div><span>${c.name}</span></a>`).join("");
+});
+
+window.doSearch = () => { const q = document.getElementById("search-input").value.trim(); if(q) window.location.href=`/shop.html?q=${encodeURIComponent(q)}`; };
+</script>
+</body>
+</html>

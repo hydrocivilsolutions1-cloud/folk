@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sellers — BookHive Admin</title>
+  <link rel="stylesheet" href="/src/style.css"/>
+  <style>body{visibility:hidden}</style>
+</head>
+<body>
+<div id="main-navbar"></div>
+<div class="admin-layout">
+  <aside class="admin-sidebar" id="admin-sidebar"></aside>
+  <main class="admin-content">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
+      <h2>Sellers</h2>
+      <input id="search-sel" class="form-input" style="border-radius:var(--radius-input);width:240px" placeholder="Search seller name…" oninput="filterSellers()"/>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Seller</th><th>Books</th><th>Sales</th><th>Earnings</th><th>Status</th><th>Verified</th><th>Actions</th></tr></thead>
+        <tbody id="sellers-tb"><tr><td colspan="7" style="text-align:center;color:var(--gray-500)">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<div id="main-footer"></div>
+<script type="module">
+import { initAdmin } from "/src/js/admin.js";
+import { supabase } from "/src/js/supabase.js";
+import { formatPrice, formatStatus } from "/src/js/utils.js";
+import { showToast } from "/src/js/cart.js";
+
+await initAdmin("sellers");
+let allSellers = [];
+
+const {data: sellers} = await supabase.from("seller_profiles").select("*,users!seller_profiles_user_id_fkey(full_name,email,status)").order("created_at",{ascending:false});
+allSellers = sellers||[];
+renderSellers(allSellers);
+
+function renderSellers(list) {
+  const tb = document.getElementById("sellers-tb");
+  if (!list.length) { tb.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--gray-500)">No sellers found</td></tr>'; return; }
+  tb.innerHTML = list.map(s=>`<tr>
+    <td><p style="font-family:var(--font-heading);font-weight:700;font-size:0.9rem">${s.users?.full_name||'Seller'}</p><p style="font-size:0.75rem;color:var(--gray-500)">${s.users?.email||''}</p></td>
+    <td>${s.total_books||0}</td>
+    <td>${s.total_sales||0}</td>
+    <td style="font-family:var(--font-heading);font-weight:700;color:var(--sky-dark)">${formatPrice(s.total_earned||0)}</td>
+    <td>${formatStatus(s.users?.status||'active')}</td>
+    <td>${s.verified?'<span class="badge badge-success"><i class="ti ti-check"></i> Verified</span>':'<span class="badge badge-warning">Unverified</span>'}</td>
+    <td style="display:flex;gap:0.4rem;flex-wrap:wrap">
+      <button class="btn btn-${s.verified?'outline':'success'} btn-sm" onclick="toggleVerify('${s.user_id}',${s.verified})">${s.verified?'Unverify':'Verify'}</button>
+      <a href="/admin/users.html" class="btn btn-ghost btn-sm"><i class="ti ti-eye"></i></a>
+    </td>
+  </tr>`).join("");
+}
+
+window.filterSellers = () => {
+  const q = document.getElementById("search-sel").value.toLowerCase();
+  renderSellers(q ? allSellers.filter(s=>(s.users?.full_name||"").toLowerCase().includes(q)) : allSellers);
+};
+window.toggleVerify = async (uid, current) => {
+  await supabase.from("seller_profiles").update({verified:!current}).eq("user_id",uid);
+  showToast(current?"Verification removed":"Seller verified!","success");
+  const {data} = await supabase.from("seller_profiles").select("*,users!seller_profiles_user_id_fkey(full_name,email,status)").order("created_at",{ascending:false});
+  allSellers=data||[]; filterSellers();
+};
+</script>
+</body>
+</html>

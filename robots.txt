@@ -1,0 +1,31 @@
+{
+  "app": {
+    "name": "BookHive",
+    "tagline": "Malawi's Book Marketplace",
+    "description": "Browse and buy digital and physical books from Malawian sellers.",
+    "domain": "https://bookhive-malawi.vercel.app",
+    "successUrl": "https://bookhive-malawi.vercel.app/success.html",
+    "currency": "MWK",
+    "platformCommission": 0.10
+  },
+  "contact": {
+    "email": "kambirinyawellington@gmail.com",
+    "whatsapp": "+265887942211",
+    "whatsappText": "Hello, I need help with my BookHive order."
+  },
+  "donation": {
+    "presets": [500, 1000, 2500, 5000, 10000],
+    "minimum": 100,
+    "checkoutAddOn": 500
+  },
+  "pagination": {
+    "defaultPageSize": 12,
+    "adminPageSize": 20
+  },
+  "upload": {
+    "maxCoverSizeMB": 5,
+    "maxPdfSizeMB": 50,
+    "allowedImageTypes": ["image/jpeg", "image/png", "image/webp"],
+    "allowedPdfTypes": ["application/pdf"]
+  }
+}

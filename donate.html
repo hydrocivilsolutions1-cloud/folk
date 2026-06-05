@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Donate — BookHive</title>
+  <link rel="stylesheet" href="/src/style.css"/>
+  <style>
+    #payment-section { display:none; margin-top:1.5rem; }
+    #payment-section.active { display:block; }
+    #wrapper { min-height:320px; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+  </style>
+</head>
+<body>
+<div id="main-navbar"></div>
+<div style="padding-top:var(--nav-h)">
+  <section class="page-hero" style="text-align:center">
+    <div class="container">
+      <i class="ti ti-heart" style="font-size:2.5rem;margin-bottom:0.75rem;display:block"></i>
+      <h1>Support Reading in Malawi</h1>
+      <p style="max-width:520px;margin:0.5rem auto 0">Every donation helps us provide books to schools and communities across Malawi.</p>
+    </div>
+  </section>
+
+  <div class="container" style="padding:2rem 0">
+    <div class="donate-layout">
+      <div>
+        <!-- Donation form card -->
+        <div class="card" id="donate-form-card" style="margin-bottom:1.5rem">
+          <div class="card-header"><p class="card-title">Choose an Amount</p></div>
+          <div class="amount-pills" id="amount-pills">
+            <button class="amount-pill" onclick="selectAmount(500)">MWK 500</button>
+            <button class="amount-pill" onclick="selectAmount(1000)">MWK 1,000</button>
+            <button class="amount-pill" onclick="selectAmount(2500)">MWK 2,500</button>
+            <button class="amount-pill" onclick="selectAmount(5000)">MWK 5,000</button>
+            <button class="amount-pill" onclick="selectAmount(10000)">MWK 10,000</button>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Or enter custom amount (MWK)</label>
+            <input type="number" id="custom-amount" class="form-input" placeholder="e.g. 3500" min="100" oninput="clearPillSelection()"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Your Name</label>
+            <input type="text" id="donor-name" class="form-input" placeholder="Your full name"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email (for receipt)</label>
+            <input type="email" id="donor-email" class="form-input" placeholder="your@email.com"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Message (optional)</label>
+            <textarea id="donor-message" class="form-textarea" placeholder="Leave an encouraging message…"></textarea>
+          </div>
+          <label style="display:flex;align-items:center;gap:0.6rem;cursor:pointer;margin-bottom:1.25rem">
+            <input type="checkbox" id="anonymous-toggle" style="accent-color:var(--sky-dark)"/>
+            <span style="font-size:0.9rem">Donate anonymously</span>
+          </label>
+          <button type="button" id="start-payment-button" class="btn btn-primary btn-lg btn-full" onclick="makePayment()">
+            <i class="ti ti-heart"></i> Donate Now
+          </button>
+        </div>
+
+        <!-- Inline payment renders here -->
+        <div id="payment-section" class="card" style="padding:0;overflow:hidden">
+          <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
+            <p class="card-title"><i class="ti ti-credit-card"></i> Secure Payment</p>
+            <button class="btn btn-ghost btn-sm" onclick="cancelDonation()" style="font-size:0.82rem">
+              <i class="ti ti-arrow-left"></i> Back
+            </button>
+          </div>
+          <div id="wrapper" style="padding:1rem"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card" style="margin-bottom:1.25rem">
+          <div class="card-header"><p class="card-title"><i class="ti ti-chart-bar"></i> Impact</p></div>
+          <div style="display:flex;flex-direction:column;gap:0.75rem">
+            <div style="display:flex;align-items:center;gap:0.75rem">
+              <div style="width:40px;height:40px;border-radius:50%;background:var(--sky-light);color:var(--sky-dark);display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-book"></i></div>
+              <div><p style="font-family:var(--font-heading);font-weight:700;font-size:0.9rem">MWK 500</p><p style="font-size:0.82rem;color:var(--gray-500)">Provides 1 book to a student</p></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.75rem">
+              <div style="width:40px;height:40px;border-radius:50%;background:var(--sky-light);color:var(--sky-dark);display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-school"></i></div>
+              <div><p style="font-family:var(--font-heading);font-weight:700;font-size:0.9rem">MWK 5,000</p><p style="font-size:0.82rem;color:var(--gray-500)">Stocks a small school library</p></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.75rem">
+              <div style="width:40px;height:40px;border-radius:50%;background:var(--sky-light);color:var(--sky-dark);display:flex;align-items:center;justify-content:center;flex-shrink:0"><i class="ti ti-building-community"></i></div>
+              <div><p style="font-family:var(--font-heading);font-weight:700;font-size:0.9rem">MWK 10,000</p><p style="font-size:0.82rem;color:var(--gray-500)">Supports a community reading program</p></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><p class="card-title">Recent Donors</p></div>
+          <div id="recent-donors"><div style="color:var(--gray-500);font-size:0.9rem">Loading…</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="section" style="background:white">
+    <div class="container">
+      <div class="section-header"><span class="section-title">Donor Wall</span></div>
+      <div class="donor-section"><div class="donors-grid" id="donors-grid"></div></div>
+    </div>
+  </section>
+</div>
+<div id="main-footer"></div>
+<div id="bottom-nav"></div>
+
+<script src="https://in.paychangu.com/js/popup.js"></script>
+
+<script type="module">
+import { renderNavbar, renderFooter, renderBottomNav } from "/src/js/navbar.js";
+import { showToast } from "/src/js/cart.js";
+import { PAYCHANGU_KEY } from "/src/js/supabase.js";
+import { storePendingOrder, generateTxRef } from "/src/js/payment.js";
+import { fetchDonors, createDonation } from "/src/js/api.js";
+
+const SUCCESS_URL = window.location.origin + "/success.html";
+renderNavbar("donate"); renderFooter(); renderBottomNav();
+
+let selectedAmount = 0;
+
+window.selectAmount = (a) => {
+  selectedAmount = a;
+  document.getElementById("custom-amount").value = "";
+  document.querySelectorAll(".amount-pill").forEach(p =>
+    p.classList.toggle("selected", parseInt(p.textContent.replace(/\D/g, "")) === a)
+  );
+};
+
+window.clearPillSelection = () => {
+  selectedAmount = 0;
+  document.querySelectorAll(".amount-pill").forEach(p => p.classList.remove("selected"));
+};
+
+window.cancelDonation = () => {
+  document.getElementById("payment-section").classList.remove("active");
+  document.getElementById("wrapper").innerHTML = "";
+  document.getElementById("donate-form-card").style.display = "";
+  const btn = document.getElementById("start-payment-button");
+  btn.disabled = false;
+  btn.innerHTML = '<i class="ti ti-heart"></i> Donate Now';
+};
+
+window.makePayment = async function() {
+  const custom = parseInt(document.getElementById("custom-amount").value);
+  const amount = custom || selectedAmount;
+  if (!amount || amount < 100) { showToast("Please select or enter a valid amount (min MWK 100)", "error"); return; }
+
+  const name = document.getElementById("donor-name").value.trim();
+  if (!name)  { showToast("Please enter your name", "error"); return; }
+
+  const email = document.getElementById("donor-email").value.trim();
+  if (!email) { showToast("Please enter your email for receipt", "error"); return; }
+
+  const message   = document.getElementById("donor-message").value.trim();
+  const anonymous = document.getElementById("anonymous-toggle").checked;
+  const ref       = generateTxRef("DON");
+  const returnUrl = SUCCESS_URL + "?type=donation&ref=" + ref;
+
+  const btn = document.getElementById("start-payment-button");
+  btn.disabled = true;
+  btn.innerHTML = '<i class="ti ti-loader-2" style="animation:spin 1s linear infinite"></i> Loading…';
+
+  storePendingOrder({ ref, type: "donation", donorName: anonymous ? "Anonymous" : name, amount, message, anonymous });
+
+  try { await createDonation({ donorName: name, amount, message, anonymous, paymentReference: ref }); }
+  catch (_) {}
+
+  // Hide the form, show inline payment section
+  document.getElementById("donate-form-card").style.display = "none";
+  document.getElementById("payment-section").classList.add("active");
+  document.getElementById("payment-section").scrollIntoView({ behavior: "smooth", block: "start" });
+
+  PaychanguCheckout({
+    "public_key":   PAYCHANGU_KEY,
+    "tx_ref":       ref,
+    "amount":       amount,
+    "currency":     "MWK",
+    "callback_url": returnUrl,
+    "return_url":   returnUrl,
+    "customer": {
+      "email":      email,
+      "first_name": name.split(" ")[0] || "Donor",
+      "last_name":  name.split(" ").slice(1).join(" ") || "",
+    },
+    "customization": {
+      "title":       "BookHive Donation",
+      "description": "Donation by " + (anonymous ? "Anonymous" : name),
+    },
+    "meta": {
+      "uuid":     ref,
+      "response": "BookHive Donation",
+    }
+  });
+};
+
+fetchDonors({ limit: 3 }).then(data => {
+  const el = document.getElementById("recent-donors");
+  if (!data.length) { el.innerHTML = '<p style="font-size:0.88rem;color:var(--gray-500)">Be the first to donate!</p>'; return; }
+  el.innerHTML = data.map(d =>
+    `<div style="display:flex;justify-content:space-between;padding:0.6rem 0;border-bottom:1px solid var(--sky-light)">
+      <span style="font-size:0.9rem">${d.anonymous ? "Anonymous" : d.donor_name}</span>
+      <strong style="color:var(--sky-dark)">MWK ${Number(d.amount||0).toLocaleString()}</strong>
+    </div>`
+  ).join("");
+});
+
+fetchDonors({ limit: 12 }).then(data => {
+  const g = document.getElementById("donors-grid");
+  if (!data.length) { g.innerHTML = '<p style="color:var(--gray-500)">No donations yet — be the first!</p>'; return; }
+  g.innerHTML = data.map(d =>
+    `<div class="donor-card">
+      <strong>${d.anonymous ? "Anonymous" : d.donor_name}</strong>
+      <div style="color:var(--sky-dark);font-family:var(--font-heading);font-weight:700;font-size:0.9rem;margin:0.2rem 0">MWK ${Number(d.amount||0).toLocaleString()}</div>
+      ${d.message ? `<p style="font-size:0.82rem;color:var(--gray-500)">"${d.message}"</p>` : ""}
+    </div>`
+  ).join("");
+});
+</script>
+</body>
+</html>

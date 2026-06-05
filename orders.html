@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Admin Dashboard — BookHive</title>
+  <link rel="stylesheet" href="/src/style.css"/>
+  <style>body{visibility:hidden}</style>
+</head>
+<body>
+<div id="main-navbar"></div>
+<div class="admin-layout">
+  <aside class="admin-sidebar" id="admin-sidebar"></aside>
+  <main class="admin-content">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem">
+      <h2>Dashboard Overview</h2>
+      <span style="font-size:0.85rem;color:var(--gray-500)" id="last-updated">Loading…</span>
+    </div>
+    <div class="admin-stats-grid">
+      <div class="admin-stat-card"><div class="stat-icon"><i class="ti ti-users"></i></div><div class="stat-value" id="s-users">—</div><div class="stat-label">Total Users</div></div>
+      <div class="admin-stat-card"><div class="stat-icon"><i class="ti ti-books"></i></div><div class="stat-value" id="s-books">—</div><div class="stat-label">Total Books</div></div>
+      <div class="admin-stat-card"><div class="stat-icon"><i class="ti ti-package"></i></div><div class="stat-value" id="s-orders">—</div><div class="stat-label">Total Orders</div></div>
+      <div class="admin-stat-card"><div class="stat-icon"><i class="ti ti-coin"></i></div><div class="stat-value" id="s-revenue">—</div><div class="stat-label">Total Revenue (MWK)</div></div>
+      <div class="admin-stat-card"><div class="stat-icon"><i class="ti ti-store"></i></div><div class="stat-value" id="s-sellers">—</div><div class="stat-label">Sellers</div></div>
+      <div class="admin-stat-card"><div class="stat-icon"><i class="ti ti-clock"></i></div><div class="stat-value" id="s-pending">—</div><div class="stat-label">Pending Books</div></div>
+      <div class="admin-stat-card"><div class="stat-icon"><i class="ti ti-heart"></i></div><div class="stat-value" id="s-donations">—</div><div class="stat-label">Donations (MWK)</div></div>
+      <div class="admin-stat-card"><div class="stat-icon"><i class="ti ti-cash"></i></div><div class="stat-value" id="s-withdrawals">—</div><div class="stat-label">Pending Withdrawals</div></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem">
+      <div class="card">
+        <div class="card-header"><p class="card-title"><i class="ti ti-clock"></i> Pending Books</p></div>
+        <div id="pending-books-list"><div style="color:var(--gray-500)">Loading…</div></div>
+        <a href="/admin/books.html?filter=pending" class="btn btn-outline btn-sm" style="margin-top:1rem">View All Pending</a>
+      </div>
+      <div class="card">
+        <div class="card-header"><p class="card-title"><i class="ti ti-activity"></i> Recent Orders</p></div>
+        <div id="recent-orders-list"><div style="color:var(--gray-500)">Loading…</div></div>
+        <a href="/admin/orders.html" class="btn btn-outline btn-sm" style="margin-top:1rem">View All Orders</a>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="main-footer"></div>
+<script type="module">
+import { initAdmin } from "/src/js/admin.js";
+import { supabase } from "/src/js/supabase.js";
+import { formatPrice, formatDate, formatStatus } from "/src/js/utils.js";
+
+await initAdmin("dashboard");
+document.getElementById("last-updated").textContent = "Updated: " + new Date().toLocaleTimeString();
+
+const [users, books, orders, sellers, pending, donations, withdrawals] = await Promise.all([
+  supabase.from("users").select("id",{count:"exact",head:true}),
+  supabase.from("books").select("id",{count:"exact",head:true}),
+  supabase.from("orders").select("total_amount,status"),
+  supabase.from("seller_profiles").select("id",{count:"exact",head:true}),
+  supabase.from("books").select("id",{count:"exact",head:true}).eq("status","pending"),
+  supabase.from("donations").select("amount"),
+  supabase.from("withdrawals").select("amount,status").eq("status","pending"),
+]);
+document.getElementById("s-users").textContent = users.count||0;
+document.getElementById("s-books").textContent = books.count||0;
+document.getElementById("s-orders").textContent = (orders.data||[]).length;
+document.getElementById("s-revenue").textContent = ((orders.data||[]).reduce((s,o)=>s+Number(o.total_amount||0),0)/1000).toFixed(1)+"K";
+document.getElementById("s-sellers").textContent = sellers.count||0;
+document.getElementById("s-pending").textContent = pending.count||0;
+document.getElementById("s-donations").textContent = ((donations.data||[]).reduce((s,d)=>s+Number(d.amount||0),0)/1000).toFixed(1)+"K";
+document.getElementById("s-withdrawals").textContent = (withdrawals.data||[]).length;
+
+const { data: pendingBooks } = await supabase.from("books").select("id,title,author,created_at,users!books_seller_id_fkey(full_name)").eq("status","pending").limit(5).order("created_at",{ascending:false});
+const pbl = document.getElementById("pending-books-list");
+if (!pendingBooks||!pendingBooks.length) pbl.innerHTML = '<p style="color:var(--sky-dark);font-size:0.9rem"><i class="ti ti-check"></i> No pending books!</p>';
+else pbl.innerHTML = pendingBooks.map(b=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:0.5rem 0;border-bottom:1px solid var(--sky-light)"><div><p style="font-family:var(--font-heading);font-weight:600;font-size:0.88rem">${b.title}</p><p style="font-size:0.75rem;color:var(--gray-500)">${b.users?.full_name||'Seller'} &bull; ${formatDate(b.created_at)}</p></div><div style="display:flex;gap:0.4rem"><button class="btn btn-success btn-sm" onclick="approveBook('${b.id}')">Approve</button><button class="btn btn-danger btn-sm" onclick="rejectBook('${b.id}')">Reject</button></div></div>`).join("");
+
+const { data: recentOrders } = await supabase.from("orders").select("*").order("created_at",{ascending:false}).limit(5);
+const rol = document.getElementById("recent-orders-list");
+if (!recentOrders||!recentOrders.length) rol.innerHTML = '<p style="color:var(--gray-500)">No orders yet</p>';
+else rol.innerHTML = recentOrders.map(o=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:0.5rem 0;border-bottom:1px solid var(--sky-light)"><div><p style="font-family:var(--font-heading);font-weight:600;font-size:0.88rem">#${o.id.slice(0,8)}</p><p style="font-size:0.75rem;color:var(--gray-500)">${formatDate(o.created_at)}</p></div><div style="text-align:right"><p style="font-family:var(--font-heading);font-weight:700;color:var(--sky-dark);font-size:0.88rem">${formatPrice(o.total_amount)}</p>${formatStatus(o.status)}</div></div>`).join("");
+
+window.approveBook = async (id) => {
+  await supabase.from("books").update({status:"approved"}).eq("id",id);
+  window.showToast("Book approved!","success"); setTimeout(()=>location.reload(),800);
+};
+window.rejectBook = async (id) => {
+  await supabase.from("books").update({status:"rejected"}).eq("id",id);
+  window.showToast("Book rejected","info"); setTimeout(()=>location.reload(),800);
+};
+</script>
+</body>
+</html>

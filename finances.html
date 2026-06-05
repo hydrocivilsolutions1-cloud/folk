@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Categories — BookHive Admin</title>
+  <link rel="stylesheet" href="/src/style.css"/>
+  <style>body{visibility:hidden}</style>
+</head>
+<body>
+<div id="main-navbar"></div>
+<div class="admin-layout">
+  <aside class="admin-sidebar" id="admin-sidebar"></aside>
+  <main class="admin-content">
+    <h2 style="margin-bottom:1.5rem">Categories</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;align-items:start">
+      <div class="card">
+        <div class="card-header"><p class="card-title"><i class="ti ti-plus"></i> Add Category</p></div>
+        <div class="form-group"><label class="form-label">Name *</label><input id="c-name" class="form-input" placeholder="e.g. Science Fiction"/></div>
+        <div class="form-group"><label class="form-label">Slug *</label><input id="c-slug" class="form-input" placeholder="e.g. science-fiction"/></div>
+        <div class="form-group"><label class="form-label">Icon (Tabler icon name)</label><input id="c-icon" class="form-input" placeholder="e.g. book, star, bulb…"/></div>
+        <button class="btn btn-primary btn-full" onclick="addCategory()"><i class="ti ti-plus"></i> Add Category</button>
+      </div>
+      <div class="card">
+        <div class="card-header"><p class="card-title"><i class="ti ti-list"></i> All Categories</p></div>
+        <div id="cats-list"><div style="color:var(--gray-500)">Loading…</div></div>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="main-footer"></div>
+<script type="module">
+import { initAdmin } from "/src/js/admin.js";
+import { supabase } from "/src/js/supabase.js";
+import { showToast } from "/src/js/cart.js";
+
+await initAdmin("categories");
+loadCategories();
+
+async function loadCategories() {
+  const {data} = await supabase.from("categories").select("*").order("name",{ascending:true});
+  const el = document.getElementById("cats-list");
+  if (!data||!data.length) { el.innerHTML = '<p style="color:var(--gray-500)">No categories yet</p>'; return; }
+  el.innerHTML = data.map(c=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:0.6rem 0;border-bottom:1px solid var(--sky-light)">
+    <div style="display:flex;align-items:center;gap:0.75rem">
+      <div style="width:34px;height:34px;border-radius:50%;background:var(--sky-light);color:var(--sky-dark);display:flex;align-items:center;justify-content:center;font-size:1rem"><i class="ti ti-${c.icon||'book'}"></i></div>
+      <div><p style="font-family:var(--font-heading);font-weight:700;font-size:0.9rem">${c.name}</p><p style="font-size:0.75rem;color:var(--gray-500)">${c.slug}</p></div>
+    </div>
+    <div style="display:flex;gap:0.4rem;align-items:center">
+      <button class="btn btn-${c.visible?'outline':'ghost'} btn-sm" onclick="toggleVisibility('${c.id}',${c.visible})">${c.visible?'<i class="ti ti-eye"></i>':'<i class="ti ti-eye-off"></i>'}</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteCat('${c.id}')"><i class="ti ti-trash"></i></button>
+    </div>
+  </div>`).join("");
+}
+
+window.addCategory = async () => {
+  const name = document.getElementById("c-name").value.trim();
+  const slug = document.getElementById("c-slug").value.trim();
+  const icon = document.getElementById("c-icon").value.trim() || "book";
+  if (!name || !slug) { showToast("Name and slug are required","error"); return; }
+  const {error} = await supabase.from("categories").insert({name, slug, icon, visible:true});
+  if (error) showToast("Error: "+error.message,"error");
+  else { showToast("Category added!","success"); document.getElementById("c-name").value=""; document.getElementById("c-slug").value=""; document.getElementById("c-icon").value=""; loadCategories(); }
+};
+window.toggleVisibility = async (id, current) => {
+  await supabase.from("categories").update({visible:!current}).eq("id",id);
+  loadCategories();
+};
+window.deleteCat = async (id) => {
+  if (!confirm("Delete this category?")) return;
+  await supabase.from("categories").delete().eq("id",id);
+  showToast("Category deleted","info"); loadCategories();
+};
+</script>
+</body>
+</html>

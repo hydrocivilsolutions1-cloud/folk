@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Order Confirmed — BookHive</title>
+  <link rel="stylesheet" href="/src/style.css"/>
+</head>
+<body style="background:var(--sky-faint)">
+<div id="main-navbar"></div>
+<div style="padding-top:var(--nav-h);min-height:80vh;display:flex;align-items:center">
+  <div class="container" style="text-align:center;padding:3rem 1rem">
+
+    <div id="loading-state" style="padding:3rem 0">
+      <div style="width:56px;height:56px;border:4px solid var(--sky-light);border-top-color:var(--sky-dark);border-radius:50%;animation:spin 0.9s linear infinite;margin:0 auto 1rem"></div>
+      <p style="color:var(--gray-500)">Verifying your payment…</p>
+    </div>
+
+    <div id="success-state" style="display:none">
+      <div class="success-icon"><i class="ti ti-check"></i></div>
+      <h1 id="success-title">Thank you!</h1>
+      <p id="success-msg" style="color:var(--gray-500);max-width:480px;margin:0.75rem auto 2rem;font-size:1rem"></p>
+
+      <div id="ref-pill" style="display:inline-flex;align-items:center;gap:0.5rem;background:var(--sky-light);border:1px solid var(--sky-border);border-radius:50px;padding:0.4rem 1rem;margin-bottom:1.75rem">
+        <i class="ti ti-receipt" style="color:var(--sky-dark)"></i>
+        <span id="ref-text" style="font-family:var(--font-heading);font-weight:700;font-size:0.85rem;color:var(--sky-dark)"></span>
+      </div>
+
+      <div id="download-section" style="display:none;max-width:440px;margin:0 auto 1.5rem"></div>
+
+      <div id="physical-note" style="display:none;margin-bottom:1.5rem">
+        <div class="card" style="max-width:440px;margin:0 auto">
+          <div class="card-header"><p class="card-title"><i class="ti ti-package"></i> Physical Book Delivery</p></div>
+          <p style="font-size:0.9rem;color:var(--gray-500);margin-bottom:1rem">Your physical books will be delivered. Contact us on WhatsApp to confirm delivery details.</p>
+          <a href="https://wa.me/265887942211?text=I just placed an order on BookHive and need delivery info" target="_blank" class="btn btn-success btn-full">
+            <i class="ti ti-brand-whatsapp"></i> Contact on WhatsApp
+          </a>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;align-items:center;gap:0.75rem;max-width:360px;margin:0 auto">
+        <a href="/seller/dashboard.html" class="btn btn-primary btn-full"><i class="ti ti-layout-dashboard"></i> Go to Dashboard</a>
+        <a href="/shop.html" class="btn btn-outline btn-full"><i class="ti ti-books"></i> Browse More Books</a>
+      </div>
+
+      <div class="card" style="max-width:440px;margin:2rem auto 0;background:linear-gradient(135deg,var(--sky),var(--sky-dark));border:none">
+        <p style="color:white;font-family:var(--font-heading);font-weight:700;margin-bottom:0.4rem"><i class="ti ti-heart"></i> Support Reading Culture</p>
+        <p style="color:rgba(255,255,255,0.85);font-size:0.88rem;margin-bottom:1rem">Consider donating to help provide books to schools across Malawi.</p>
+        <a href="/donate.html" class="btn btn-white btn-full">Donate</a>
+      </div>
+    </div>
+
+    <div id="error-state" style="display:none">
+      <i class="ti ti-alert-circle" style="font-size:3.5rem;color:#ef4444;display:block;margin-bottom:1rem"></i>
+      <h2>Payment could not be verified</h2>
+      <p id="error-msg" style="color:var(--gray-500);margin:0.5rem auto 2rem;max-width:420px"></p>
+      <div style="display:flex;gap:0.75rem;justify-content:center;flex-wrap:wrap">
+        <a href="/cart.html" class="btn btn-primary"><i class="ti ti-arrow-left"></i> Back to Cart</a>
+        <a href="https://wa.me/265887942211" target="_blank" class="btn btn-outline"><i class="ti ti-brand-whatsapp"></i> Contact Support</a>
+      </div>
+    </div>
+
+  </div>
+</div>
+<div id="main-footer"></div>
+<div id="bottom-nav"></div>
+<style>
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+<script type="module">
+import { renderNavbar, renderFooter, renderBottomNav } from "/src/js/navbar.js";
+import { supabase } from "/src/js/supabase.js";
+import { clearCart } from "/src/js/cart.js";
+import { getPendingOrder, clearPendingOrder } from "/src/js/payment.js";
+import { createOrder, confirmOrder, getOrderByRef, getOrderItems } from "/src/js/api.js";
+
+renderNavbar(); renderFooter(); renderBottomNav();
+
+const params = new URLSearchParams(window.location.search);
+const ref  = params.get("ref");
+const type = params.get("type");
+
+function showState(state) {
+  document.getElementById("loading-state").style.display = state === "loading" ? "block" : "none";
+  document.getElementById("success-state").style.display = state === "success" ? "block" : "none";
+  document.getElementById("error-state").style.display   = state === "error"   ? "block" : "none";
+}
+
+async function verifyWithServer(ref) {
+  try {
+    const res = await fetch(`/api/verify-payment?ref=${encodeURIComponent(ref)}`);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+async function handleOrderSuccess(ref) {
+  const pending = getPendingOrder();
+
+  const verification = await verifyWithServer(ref);
+  const isVerified = verification?.verified === true;
+  const serverFailed = verification === null;
+
+  let order = await getOrderByRef(ref);
+
+  if (!order && pending && pending.ref === ref) {
+    try {
+      order = await createOrder({
+        buyerId:          pending.userId,
+        cartItems:        pending.cartItems,
+        totalAmount:      pending.total,
+        donation:         pending.donation,
+        paymentReference: ref,
+      });
+      if (pending.donation > 0) {
+        await supabase.from("donations").insert({
+          donor_name: pending.userName || "Anonymous",
+          amount: pending.donation,
+          payment_reference: ref,
+        });
+      }
+    } catch (e) {
+      console.warn("Order creation error:", e.message);
+    }
+  }
+
+  if (order) {
+    try { await confirmOrder(ref); } catch (_) {}
+
+    const items = await getOrderItems(order.id);
+    const hasPhysical = items.some(i => i.books?.format === "physical" || i.books?.format === "both");
+    const digitalItems = items.filter(i => i.books?.pdf_url);
+
+    if (hasPhysical) document.getElementById("physical-note").style.display = "block";
+
+    if (digitalItems.length) {
+      const dl = document.getElementById("download-section");
+      dl.style.display = "block";
+      dl.innerHTML = `<div class="card"><div class="card-header"><p class="card-title"><i class="ti ti-download"></i> Download Your Books</p></div>
+        ${digitalItems.map(i => `<a href="${i.books.pdf_url}" download target="_blank" class="btn btn-primary btn-full" style="margin-bottom:0.5rem"><i class="ti ti-file-download"></i> ${i.books.title}</a>`).join("")}
+      </div>`;
+    }
+  }
+
+  clearCart();
+  clearPendingOrder();
+
+  document.getElementById("success-title").textContent = "Order Confirmed!";
+  document.getElementById("success-msg").textContent = isVerified
+    ? "Your payment was verified and your order is confirmed."
+    : serverFailed
+      ? "Your order is confirmed. (Payment gateway verification unavailable.)"
+      : "Your order is being processed.";
+  document.getElementById("ref-text").textContent = "Ref: " + ref;
+}
+
+async function handleDonationSuccess(ref) {
+  clearPendingOrder();
+  document.getElementById("success-title").textContent = "Donation Received!";
+  document.getElementById("success-msg").textContent = "Thank you for your generous donation. Your contribution will help provide books to communities across Malawi.";
+  document.getElementById("ref-text").textContent = "Ref: " + ref;
+}
+
+async function init() {
+  if (!ref) {
+    showState("error");
+    document.getElementById("error-msg").textContent = "No payment reference found. If you completed a payment, please contact support on WhatsApp.";
+    return;
+  }
+
+  try {
+    if (type === "donation") {
+      await handleDonationSuccess(ref);
+    } else {
+      await handleOrderSuccess(ref);
+    }
+    showState("success");
+  } catch (e) {
+    showState("error");
+    document.getElementById("error-msg").textContent = `Could not confirm your payment (Ref: ${ref}). Please screenshot this page and contact us on WhatsApp.`;
+    console.error(e);
+  }
+}
+
+init();
+</script>
+</body>
+</html>

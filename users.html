@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Settings — BookHive Admin</title>
+  <link rel="stylesheet" href="/src/style.css"/>
+  <style>body{visibility:hidden}</style>
+</head>
+<body>
+<div id="main-navbar"></div>
+<div class="admin-layout">
+  <aside class="admin-sidebar" id="admin-sidebar"></aside>
+  <main class="admin-content">
+    <h2 style="margin-bottom:1.5rem">Platform Settings</h2>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem">
+      <div class="card">
+        <div class="card-header"><p class="card-title"><i class="ti ti-settings"></i> General Settings</p></div>
+        <div class="form-group"><label class="form-label">Platform Name</label><input id="s-name" class="form-input" value="BookHive Malawi"/></div>
+        <div class="form-group"><label class="form-label">Platform Commission (%)</label><input id="s-commission" type="number" class="form-input" value="10" min="0" max="50"/></div>
+        <div class="form-group"><label class="form-label">WhatsApp Contact</label><input id="s-whatsapp" class="form-input" value="+265887942211"/></div>
+        <div class="form-group"><label class="form-label">Contact Email</label><input id="s-email" class="form-input" value="kambirinyawellington@gmail.com"/></div>
+        <button class="btn btn-primary" onclick="saveSettings()"><i class="ti ti-check"></i> Save Settings</button>
+      </div>
+      <div>
+        <div class="card" style="margin-bottom:1.25rem">
+          <div class="card-header"><p class="card-title"><i class="ti ti-adjustments"></i> Feature Flags</p></div>
+          <div style="display:flex;flex-direction:column;gap:0.75rem">
+            <label style="display:flex;align-items:center;justify-content:space-between">
+              <span style="font-family:var(--font-heading);font-weight:600;font-size:0.9rem">Allow New Registrations</span>
+              <input type="checkbox" id="f-registrations" checked style="accent-color:var(--sky-dark);width:18px;height:18px"/>
+            </label>
+            <label style="display:flex;align-items:center;justify-content:space-between">
+              <span style="font-family:var(--font-heading);font-weight:600;font-size:0.9rem">Allow New Seller Sign-ups</span>
+              <input type="checkbox" id="f-sellers" checked style="accent-color:var(--sky-dark);width:18px;height:18px"/>
+            </label>
+            <label style="display:flex;align-items:center;justify-content:space-between">
+              <span style="font-family:var(--font-heading);font-weight:600;font-size:0.9rem">Donations Enabled</span>
+              <input type="checkbox" id="f-donations" checked style="accent-color:var(--sky-dark);width:18px;height:18px"/>
+            </label>
+            <label style="display:flex;align-items:center;justify-content:space-between">
+              <span style="font-family:var(--font-heading);font-weight:600;font-size:0.9rem">Maintenance Mode</span>
+              <input type="checkbox" id="f-maintenance" style="accent-color:var(--sky-dark);width:18px;height:18px"/>
+            </label>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><p class="card-title"><i class="ti ti-info-circle"></i> System Info</p></div>
+          <div style="display:flex;flex-direction:column;gap:0.5rem;font-size:0.88rem;color:var(--gray-500)">
+            <div style="display:flex;justify-content:space-between"><span>Environment</span><strong style="color:var(--sky-dark)">Production</strong></div>
+            <div style="display:flex;justify-content:space-between"><span>Database</span><strong style="color:#22c55e">Connected</strong></div>
+            <div style="display:flex;justify-content:space-between"><span>Commission</span><strong>10%</strong></div>
+            <div style="display:flex;justify-content:space-between"><span>Version</span><strong>1.0.0</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="main-footer"></div>
+<script type="module">
+import { initAdmin } from "/src/js/admin.js";
+import { showToast } from "/src/js/cart.js";
+await initAdmin("settings");
+window.saveSettings = () => showToast("Settings saved!","success");
+</script>
+</body>
+</html>

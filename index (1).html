@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Finances — BookHive Admin</title>
+  <link rel="stylesheet" href="/src/style.css"/>
+  <style>body{visibility:hidden}</style>
+</head>
+<body>
+<div id="main-navbar"></div>
+<div class="admin-layout">
+  <aside class="admin-sidebar" id="admin-sidebar"></aside>
+  <main class="admin-content">
+    <h2 style="margin-bottom:1.5rem">Finances &amp; Withdrawals</h2>
+    <div class="admin-stats-grid">
+      <div class="admin-stat-card"><div class="stat-icon"><i class="ti ti-coin"></i></div><div class="stat-value" id="f-revenue">—</div><div class="stat-label">Total Revenue (MWK)</div></div>
+      <div class="admin-stat-card"><div class="stat-icon"><i class="ti ti-percent"></i></div><div class="stat-value" id="f-commission">—</div><div class="stat-label">Platform Commission</div></div>
+      <div class="admin-stat-card"><div class="stat-icon"><i class="ti ti-heart"></i></div><div class="stat-value" id="f-donations">—</div><div class="stat-label">Total Donations</div></div>
+      <div class="admin-stat-card"><div class="stat-icon"><i class="ti ti-clock"></i></div><div class="stat-value" id="f-pending-wd">—</div><div class="stat-label">Pending Withdrawals</div></div>
+    </div>
+
+    <div class="card" style="margin-top:0">
+      <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
+        <p class="card-title"><i class="ti ti-cash"></i> Withdrawal Requests</p>
+        <select id="wd-filter" class="form-select" style="width:160px;border-radius:var(--radius-input)" onchange="filterWd()">
+          <option value="">All</option>
+          <option value="pending">Pending</option>
+          <option value="paid">Paid</option>
+          <option value="rejected">Rejected</option>
+        </select>
+      </div>
+      <div class="table-wrap" style="border:none;border-radius:0;margin-top:1rem">
+        <table>
+          <thead><tr><th>Seller</th><th>Amount</th><th>Status</th><th>Requested</th><th>Actions</th></tr></thead>
+          <tbody id="wd-tb"><tr><td colspan="5" style="text-align:center;color:var(--gray-500)">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><p class="card-title"><i class="ti ti-heart"></i> Recent Donations</p></div>
+      <div class="table-wrap" style="border:none;border-radius:0;margin-top:0.5rem">
+        <table>
+          <thead><tr><th>Donor</th><th>Amount</th><th>Message</th><th>Date</th></tr></thead>
+          <tbody id="don-tb"><tr><td colspan="4" style="text-align:center;color:var(--gray-500)">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="main-footer"></div>
+<script type="module">
+import { initAdmin } from "/src/js/admin.js";
+import { supabase } from "/src/js/supabase.js";
+import { formatPrice, formatDate, formatStatus } from "/src/js/utils.js";
+import { showToast } from "/src/js/cart.js";
+
+await initAdmin("finances");
+let allWd = [];
+
+const [orders, withdrawals, donations] = await Promise.all([
+  supabase.from("orders").select("total_amount,platform_fee").eq("status","completed"),
+  supabase.from("withdrawals").select("*,users!withdrawals_seller_id_fkey(full_name)").order("requested_at",{ascending:false}),
+  supabase.from("donations").select("*").order("created_at",{ascending:false}).limit(20),
+]);
+
+const revenue = (orders.data||[]).reduce((s,o)=>s+Number(o.total_amount||0),0);
+const commission = (orders.data||[]).reduce((s,o)=>s+Number(o.platform_fee||0),0);
+const donationsTotal = (donations.data||[]).reduce((s,d)=>s+Number(d.amount||0),0);
+const pendingWd = (withdrawals.data||[]).filter(w=>w.status==="pending").reduce((s,w)=>s+Number(w.amount||0),0);
+
+document.getElementById("f-revenue").textContent = (revenue/1000).toFixed(1)+"K";
+document.getElementById("f-commission").textContent = (commission/1000).toFixed(1)+"K";
+document.getElementById("f-donations").textContent = (donationsTotal/1000).toFixed(1)+"K";
+document.getElementById("f-pending-wd").textContent = (pendingWd/1000).toFixed(1)+"K";
+
+allWd = withdrawals.data||[];
+filterWd();
+
+const donTb = document.getElementById("don-tb");
+const donList = donations.data||[];
+if (!donList.length) donTb.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--gray-500)">No donations</td></tr>';
+else donTb.innerHTML = donList.map(d=>`<tr><td>${d.anonymous?"Anonymous":d.donor_name||"—"}</td><td style="font-family:var(--font-heading);font-weight:700;color:var(--sky-dark)">${formatPrice(d.amount)}</td><td style="font-size:0.85rem;color:var(--gray-500)">${d.message||"—"}</td><td style="font-size:0.82rem;color:var(--gray-500)">${formatDate(d.created_at)}</td></tr>`).join("");
+
+function renderWd(list) {
+  const tb = document.getElementById("wd-tb");
+  if (!list.length) { tb.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--gray-500)">No withdrawal requests</td></tr>'; return; }
+  tb.innerHTML = list.map(w=>`<tr>
+    <td>${w.users?.full_name||"Seller"}</td>
+    <td style="font-family:var(--font-heading);font-weight:700;color:var(--sky-dark)">${formatPrice(w.amount)}</td>
+    <td>${formatStatus(w.status)}</td>
+    <td style="font-size:0.82rem;color:var(--gray-500)">${formatDate(w.requested_at)}</td>
+    <td style="display:flex;gap:0.4rem">
+      ${w.status==="pending"?`<button class="btn btn-success btn-sm" onclick="payWd('${w.id}')">Mark Paid</button><button class="btn btn-danger btn-sm" onclick="rejectWd('${w.id}')">Reject</button>`:""}
+    </td>
+  </tr>`).join("");
+}
+
+window.filterWd = () => {
+  const f = document.getElementById("wd-filter").value;
+  renderWd(f ? allWd.filter(w=>w.status===f) : allWd);
+};
+window.payWd = async (id) => {
+  await supabase.from("withdrawals").update({status:"paid",paid_at:new Date().toISOString()}).eq("id",id);
+  showToast("Marked as paid","success");
+  allWd = allWd.map(w=>w.id===id?{...w,status:"paid"}:w); filterWd();
+};
+window.rejectWd = async (id) => {
+  if (!confirm("Reject this withdrawal?")) return;
+  await supabase.from("withdrawals").update({status:"rejected"}).eq("id",id);
+  showToast("Withdrawal rejected","info");
+  allWd = allWd.map(w=>w.id===id?{...w,status:"rejected"}:w); filterWd();
+};
+</script>
+</body>
+</html>

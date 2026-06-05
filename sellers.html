@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Reviews — BookHive Admin</title>
+  <link rel="stylesheet" href="/src/style.css"/>
+  <style>body{visibility:hidden}</style>
+</head>
+<body>
+<div id="main-navbar"></div>
+<div class="admin-layout">
+  <aside class="admin-sidebar" id="admin-sidebar"></aside>
+  <main class="admin-content">
+    <h2 style="margin-bottom:1.5rem">Reviews Moderation</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Book</th><th>Reviewer</th><th>Rating</th><th>Comment</th><th>Date</th><th>Actions</th></tr></thead>
+        <tbody id="reviews-tb"><tr><td colspan="6" style="text-align:center;color:var(--gray-500)">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<div id="main-footer"></div>
+<script type="module">
+import { initAdmin } from "/src/js/admin.js";
+import { supabase } from "/src/js/supabase.js";
+import { formatDate } from "/src/js/utils.js";
+import { showToast } from "/src/js/cart.js";
+
+await initAdmin("reviews");
+const {data: reviews} = await supabase.from("reviews").select("*,books!reviews_book_id_fkey(title),users!reviews_user_id_fkey(full_name)").order("created_at",{ascending:false});
+const tb = document.getElementById("reviews-tb");
+if (!reviews||!reviews.length) { tb.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--gray-500)">No reviews yet</td></tr>'; }
+else tb.innerHTML = reviews.map(r=>`<tr>
+  <td style="font-family:var(--font-heading);font-weight:600;font-size:0.88rem;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.books?.title||'—'}</td>
+  <td style="font-size:0.88rem">${r.users?.full_name||'User'}</td>
+  <td><div style="display:flex;gap:2px;color:var(--sky-dark)">${'<i class="ti ti-star-filled"></i>'.repeat(r.rating||0)}</div></td>
+  <td style="max-width:260px;font-size:0.85rem;color:var(--gray-600)">${r.comment||'—'}</td>
+  <td style="font-size:0.78rem;color:var(--gray-500)">${formatDate(r.created_at)}</td>
+  <td><button class="btn btn-danger btn-sm" onclick="deleteReview('${r.id}')"><i class="ti ti-trash"></i> Delete</button></td>
+</tr>`).join("");
+
+window.deleteReview = async (id) => {
+  if (!confirm("Delete this review?")) return;
+  await supabase.from("reviews").delete().eq("id",id);
+  showToast("Review deleted","info"); setTimeout(()=>location.reload(),800);
+};
+</script>
+</body>
+</html>

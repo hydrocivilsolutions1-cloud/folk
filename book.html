@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Book Detail — BookHive</title>
+  <link rel="stylesheet" href="/src/style.css"/>
+</head>
+<body style="background:var(--sky-faint)">
+<div id="main-navbar"></div>
+<div style="padding-top:var(--nav-h)">
+  <div class="container">
+    <div id="book-content">
+      <div style="padding:3rem 0;text-align:center"><i class="ti ti-loader" style="font-size:2rem;color:var(--sky);animation:spin 1s linear infinite"></i></div>
+    </div>
+  </div>
+</div>
+<div id="main-footer"></div>
+<div id="bottom-nav"></div>
+<style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+<script type="module">
+import { renderNavbar, renderFooter, renderBottomNav } from "/src/js/navbar.js";
+import { supabase } from "/src/js/supabase.js";
+import { formatPrice, renderStars, formatDate, createBookCard } from "/src/js/utils.js";
+import { addToCart } from "/src/js/cart.js";
+import { getUser } from "/src/js/auth.js";
+
+renderNavbar("shop"); renderFooter(); renderBottomNav("shop");
+
+const id = new URLSearchParams(window.location.search).get("id");
+if (!id) { document.getElementById("book-content").innerHTML = '<div class="empty-state"><i class="ti ti-alert-circle"></i><p>Book not found</p></div>'; }
+else loadBook();
+
+async function loadBook() {
+  const { data: book, error } = await supabase.from("books").select("*,categories(name),users!books_seller_id_fkey(id,full_name,avatar_url)").eq("id", id).eq("status","approved").single();
+  if (error || !book) { document.getElementById("book-content").innerHTML = '<div class="empty-state"><i class="ti ti-books"></i><p>Book not found</p></div>'; return; }
+  document.title = `${book.title} — BookHive`;
+  const seller = book.users || {};
+  const { data: sellerProfile } = await supabase.from("seller_profiles").select("*").eq("user_id", seller.id).single();
+
+  document.getElementById("book-content").innerHTML = `
+    <nav style="padding:1.5rem 0 0;font-size:0.85rem;color:var(--gray-500)">
+      <a href="/index.html" style="color:var(--sky-dark)">Home</a> &rsaquo;
+      <a href="/shop.html" style="color:var(--sky-dark)">Shop</a> &rsaquo;
+      <span>${book.title}</span>
+    </nav>
+    <div class="book-detail-layout">
+      <div>
+        <img src="${book.cover_url||'https://placehold.co/300x420/e0f2fe/38bdf8?text=No+Cover'}" class="book-cover-img" alt="${book.title}"/>
+        <div style="margin-top:1.25rem;display:flex;flex-direction:column;gap:0.5rem">
+          <button class="btn btn-primary btn-lg btn-full" onclick="addBookToCart()">
+            <i class="ti ti-shopping-cart"></i> Add to Cart — ${formatPrice(book.price)}
+          </button>
+          <button class="btn btn-outline btn-full" onclick="addToWishlist()">
+            <i class="ti ti-heart"></i> Add to Wishlist
+          </button>
+          ${book.format==='physical'||book.format==='both'?`<a href="https://wa.me/265887942211?text=I want to buy: ${encodeURIComponent(book.title)}" target="_blank" class="btn btn-success btn-full"><i class="ti ti-brand-whatsapp"></i> Order via WhatsApp</a>`:''}
+        </div>
+      </div>
+      <div>
+        <div style="margin-bottom:0.4rem">${book.categories?`<span class="badge badge-info">${book.categories.name}</span>`:''} <span class="badge badge-sky" style="margin-left:0.4rem">${book.format||'digital'}</span></div>
+        <h1 class="book-detail-title">${book.title}</h1>
+        <p class="book-detail-author">by ${book.author||'Unknown Author'}</p>
+        <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:1.25rem">
+          ${renderStars(book.average_rating||0)}
+          <span style="font-family:var(--font-heading);font-weight:700">${(book.average_rating||0).toFixed(1)}</span>
+          <span style="color:var(--gray-500);font-size:0.85rem">(${book.review_count||0} reviews)</span>
+        </div>
+        <div class="card" style="margin-bottom:1.25rem">
+          <p style="line-height:1.8;color:var(--gray-700)">${book.description||'No description available.'}</p>
+        </div>
+        ${book.preview_url?`<div class="card" style="margin-bottom:1.25rem"><div class="card-header"><p class="card-title"><i class="ti ti-file-text"></i> Preview</p></div><iframe src="${book.preview_url}" style="width:100%;height:360px;border:none;border-radius:8px;position:relative" title="Preview"></iframe><div style="height:60px;background:linear-gradient(transparent,white);margin-top:-60px;position:relative;border-radius:0 0 8px 8px"></div></div>`:''}
+        <!-- Seller Card -->
+        <div class="card" style="margin-bottom:1.25rem">
+          <div style="display:flex;align-items:center;gap:1rem">
+            <div style="width:52px;height:52px;border-radius:50%;background:var(--sky-light);display:flex;align-items:center;justify-content:center;font-size:1.4rem;color:var(--sky-dark);flex-shrink:0">
+              ${seller.avatar_url?`<img src="${seller.avatar_url}" style="width:52px;height:52px;border-radius:50%;object-fit:cover">`:seller.full_name?seller.full_name[0].toUpperCase():'S'}
+            </div>
+            <div>
+              <p style="font-family:var(--font-heading);font-weight:700;margin-bottom:0.1rem">${seller.full_name||'Seller'}</p>
+              <p style="font-size:0.82rem;color:var(--gray-500)">${sellerProfile?.total_sales||0} books sold &bull; ${sellerProfile?.verified?'<span class="badge badge-success">Verified</span>':'Unverified seller'}</p>
+            </div>
+          </div>
+        </div>
+        <!-- Reviews -->
+        <div id="reviews-section">
+          <div class="section-header"><span class="section-title">Reviews</span></div>
+          <div id="reviews-list"><div style="color:var(--gray-500);font-size:0.9rem">Loading reviews…</div></div>
+          <div id="review-form-wrap" style="display:none"></div>
+        </div>
+      </div>
+    </div>
+    <section style="padding:2rem 0">
+      <div class="section-header"><span class="section-title">More Books</span><a href="/shop.html" class="see-all">Browse all <i class="ti ti-arrow-right"></i></a></div>
+      <div id="related-books" class="books-grid"></div>
+    </section>
+  `;
+
+  window.addBookToCart = () => addToCart({ id:book.id, title:book.title, author:book.author, price:book.price, cover_url:book.cover_url, format:book.format, seller_id:book.seller_id });
+  window.addToWishlist = () => window.toggleWishlist(book.id);
+
+  // Load reviews
+  const { data: reviews } = await supabase.from("reviews").select("*,users!reviews_user_id_fkey(full_name)").eq("book_id", id).order("created_at",{ascending:false}).limit(20);
+  const rl = document.getElementById("reviews-list");
+  if (!reviews || !reviews.length) { rl.innerHTML = '<div class="empty-state" style="padding:1.5rem 0"><i class="ti ti-star"></i><p>No reviews yet</p></div>'; }
+  else { rl.innerHTML = reviews.map(r=>`<div class="review-card"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.5rem"><strong>${r.users?.full_name||'Reader'}</strong><div style="display:flex;gap:0.25rem;color:var(--sky-dark)">${'<i class="ti ti-star-filled"></i>'.repeat(r.rating||0)}</div></div><p style="font-size:0.9rem;color:var(--gray-600)">${r.comment||''}</p><p style="font-size:0.75rem;color:var(--gray-500);margin-top:0.4rem">${formatDate(r.created_at)}</p></div>`).join(""); }
+
+  // Review form for logged-in users
+  const user = await getUser();
+  if (user) {
+    document.getElementById("review-form-wrap").style.display = "block";
+    document.getElementById("review-form-wrap").innerHTML = `
+      <div class="card" style="margin-top:1.5rem">
+        <div class="card-header"><p class="card-title">Leave a Review</p></div>
+        <div class="form-group">
+          <label class="form-label">Rating</label>
+          <div id="star-picker" style="display:flex;gap:0.25rem;font-size:1.75rem;cursor:pointer;color:var(--sky-border)">
+            ${[1,2,3,4,5].map(n=>`<i class="ti ti-star" data-val="${n}" onmouseover="hoverStars(${n})" onmouseout="resetStars()" onclick="setRating(${n})"></i>`).join("")}
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Comment</label>
+          <textarea id="review-comment" class="form-textarea" placeholder="Share your thoughts about this book…"></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="submitReview()"><i class="ti ti-send"></i> Submit Review</button>
+      </div>
+    `;
+    let selectedRating = 0;
+    window.hoverStars = (n) => { document.querySelectorAll("#star-picker i").forEach((el,i)=>{ el.className=n>i?"ti ti-star-filled":"ti ti-star"; el.style.color=n>i?"var(--sky-dark)":"var(--sky-border)"; }); };
+    window.resetStars = () => { document.querySelectorAll("#star-picker i").forEach((el,i)=>{ el.className=selectedRating>i?"ti ti-star-filled":"ti ti-star"; el.style.color=selectedRating>i?"var(--sky-dark)":"var(--sky-border)"; }); };
+    window.setRating = (n) => { selectedRating = n; resetStars(); };
+    window.submitReview = async () => {
+      if (!selectedRating) { window.showToast("Please select a rating","error"); return; }
+      const comment = document.getElementById("review-comment").value.trim();
+      await supabase.from("reviews").insert({ book_id:id, user_id:user.id, rating:selectedRating, comment });
+      window.showToast("Review submitted!","success");
+      setTimeout(()=>location.reload(),1000);
+    };
+  }
+
+  // Related books
+  const { data: related } = await supabase.from("books").select("*").eq("status","approved").eq("category_id",book.category_id).neq("id",id).limit(4);
+  const rb = document.getElementById("related-books");
+  if (related && related.length) rb.innerHTML = related.map(createBookCard).join("");
+  else rb.innerHTML = '<div class="empty-state"><i class="ti ti-books"></i><p>No related books</p></div>';
+}
+</script>
+</body>
+</html>

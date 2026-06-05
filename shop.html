@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Browse Books — BookHive</title>
+  <link rel="stylesheet" href="/src/style.css"/>
+</head>
+<body>
+<div id="main-navbar"></div>
+
+<section class="page-hero">
+  <div class="container">
+    <h1>Browse Books</h1>
+    <p>Discover thousands of digital and physical books</p>
+    <div class="hero-search" style="max-width:480px;margin-top:1.25rem">
+      <input type="text" id="search-input" placeholder="Search books, authors…" onkeydown="if(event.key==='Enter')applyFilters()"/>
+      <button onclick="applyFilters()"><i class="ti ti-search"></i> Search</button>
+    </div>
+  </div>
+</section>
+
+<div class="container">
+  <div class="shop-layout">
+    <!-- Sidebar Filters -->
+    <aside class="filter-sidebar">
+      <div class="card">
+        <div class="card-header" style="display:flex;align-items:center;justify-content:space-between">
+          <span class="card-title">Filters</span>
+          <button class="btn btn-ghost btn-sm" onclick="clearFilters()"><i class="ti ti-x"></i> Clear</button>
+        </div>
+        <div class="filter-group">
+          <p class="filter-group-title">Categories</p>
+          <div id="cat-filters">
+            <label class="filter-option"><input type="checkbox" value="fiction" onchange="applyFilters()"> Fiction</label>
+            <label class="filter-option"><input type="checkbox" value="nonfiction" onchange="applyFilters()"> Non-Fiction</label>
+            <label class="filter-option"><input type="checkbox" value="academic" onchange="applyFilters()"> Academic</label>
+            <label class="filter-option"><input type="checkbox" value="children" onchange="applyFilters()"> Children</label>
+            <label class="filter-option"><input type="checkbox" value="business" onchange="applyFilters()"> Business</label>
+            <label class="filter-option"><input type="checkbox" value="religion" onchange="applyFilters()"> Religion</label>
+          </div>
+        </div>
+        <div class="filter-group">
+          <p class="filter-group-title">Format</p>
+          <label class="filter-option"><input type="radio" name="format" value="" onchange="applyFilters()" checked> All</label>
+          <label class="filter-option"><input type="radio" name="format" value="digital" onchange="applyFilters()"> Digital</label>
+          <label class="filter-option"><input type="radio" name="format" value="physical" onchange="applyFilters()"> Physical</label>
+          <label class="filter-option"><input type="radio" name="format" value="both" onchange="applyFilters()"> Both</label>
+        </div>
+        <div class="filter-group">
+          <p class="filter-group-title">Price Range (MWK)</p>
+          <div style="display:flex;gap:0.5rem;align-items:center">
+            <input type="number" id="min-price" class="form-input" style="border-radius:12px;padding:0.5rem 0.75rem" placeholder="Min" onchange="applyFilters()"/>
+            <span style="color:var(--gray-500)">—</span>
+            <input type="number" id="max-price" class="form-input" style="border-radius:12px;padding:0.5rem 0.75rem" placeholder="Max" onchange="applyFilters()"/>
+          </div>
+        </div>
+        <div class="filter-group">
+          <p class="filter-group-title">Min. Rating</p>
+          <label class="filter-option"><input type="radio" name="rating" value="" onchange="applyFilters()" checked> Any</label>
+          <label class="filter-option"><input type="radio" name="rating" value="4" onchange="applyFilters()"> 4+ Stars</label>
+          <label class="filter-option"><input type="radio" name="rating" value="3" onchange="applyFilters()"> 3+ Stars</label>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Books Grid -->
+    <div>
+      <div class="sort-bar">
+        <div style="display:flex;align-items:center;gap:0.5rem">
+          <label style="font-family:var(--font-heading);font-weight:600;font-size:0.85rem">Sort:</label>
+          <select id="sort-select" onchange="applyFilters()" style="background:white;border:1px solid var(--sky-border);border-radius:var(--radius-input);padding:0.4rem 1rem;font-family:var(--font-heading);font-size:0.85rem;font-weight:600">
+            <option value="newest">Newest</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+            <option value="rating">Highest Rated</option>
+            <option value="bestseller">Bestsellers</option>
+          </select>
+        </div>
+        <span class="results-count" id="results-count">Loading…</span>
+      </div>
+      <div id="books-grid" class="books-grid"></div>
+      <div class="load-more">
+        <button id="load-more-btn" class="btn btn-outline" onclick="loadMore()" style="display:none">
+          <i class="ti ti-reload"></i> Load More
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="main-footer"></div>
+<div id="bottom-nav"></div>
+
+<script type="module">
+import { renderNavbar, renderFooter, renderBottomNav } from "/src/js/navbar.js";
+import { supabase } from "/src/js/supabase.js";
+import { createBookCard } from "/src/js/utils.js";
+
+renderNavbar("shop"); renderFooter(); renderBottomNav("shop");
+
+const PAGE_SIZE = 12;
+let currentPage = 0;
+let allLoaded = false;
+
+// Define globals before any calls (fetchBooks is hoisted as a function declaration)
+window.applyFilters = () => { fetchBooks(true); };
+window.clearFilters = () => {
+  document.getElementById("search-input").value = "";
+  document.getElementById("min-price").value = "";
+  document.getElementById("max-price").value = "";
+  document.querySelectorAll('#cat-filters input').forEach(c => c.checked = false);
+  document.querySelector('input[name="format"][value=""]').checked = true;
+  document.querySelector('input[name="rating"][value=""]').checked = true;
+  fetchBooks(true);
+};
+window.loadMore = () => { currentPage++; fetchBooks(false); };
+
+const params = new URLSearchParams(window.location.search);
+if (params.get("q")) document.getElementById("search-input").value = params.get("q");
+if (params.get("sort")) document.getElementById("sort-select").value = params.get("sort");
+if (params.get("category")) {
+  const chk = document.querySelector(`#cat-filters input[value="${params.get("category")}"]`);
+  if (chk) chk.checked = true;
+}
+if (params.get("format")) {
+  const r = document.querySelector(`input[name="format"][value="${params.get("format")}"]`);
+  if (r) r.checked = true;
+}
+
+window.applyFilters();
+
+async function fetchBooks(reset = true) {
+  if (reset) { currentPage = 0; allLoaded = false; }
+  const q = document.getElementById("search-input").value.trim();
+  const sort = document.getElementById("sort-select").value;
+  const format = document.querySelector('input[name="format"]:checked')?.value || "";
+  const rating = document.querySelector('input[name="rating"]:checked')?.value || "";
+  const minPrice = document.getElementById("min-price").value;
+  const maxPrice = document.getElementById("max-price").value;
+  const cats = [...document.querySelectorAll('#cat-filters input:checked')].map(c => c.value);
+
+  let query = supabase.from("books").select("*,categories!books_category_id_fkey(name,slug)", {count:"exact"}).eq("status","approved");
+  if (q) query = query.ilike("title", `%${q}%`);
+  if (format) query = query.eq("format", format);
+  if (rating) query = query.gte("average_rating", parseFloat(rating));
+  if (minPrice) query = query.gte("price", parseFloat(minPrice));
+  if (maxPrice) query = query.lte("price", parseFloat(maxPrice));
+  if (cats.length) query = query.in("categories.slug", cats);
+  if (sort === "newest") query = query.order("created_at", {ascending:false});
+  else if (sort === "price_asc") query = query.order("price", {ascending:true});
+  else if (sort === "price_desc") query = query.order("price", {ascending:false});
+  else if (sort === "rating") query = query.order("average_rating", {ascending:false});
+  else if (sort === "bestseller") query = query.eq("bestseller", true);
+  query = query.range(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE - 1);
+
+  const { data, count, error } = await query;
+  const grid = document.getElementById("books-grid");
+  const countEl = document.getElementById("results-count");
+  const moreBtn = document.getElementById("load-more-btn");
+  if (error || !data) {
+    grid.innerHTML = '<div class="empty-state"><i class="ti ti-alert-circle"></i><p>Error loading books</p></div>';
+    return;
+  }
+  if (reset) grid.innerHTML = "";
+  if (data.length === 0 && currentPage === 0) {
+    grid.innerHTML = '<div class="empty-state"><i class="ti ti-books"></i><p>No books found</p></div>';
+    countEl.textContent = "0 results";
+    moreBtn.style.display = "none";
+    return;
+  }
+  grid.innerHTML += data.map(createBookCard).join("");
+  countEl.textContent = `${count || data.length} result${(count||data.length) !== 1 ? "s" : ""}`;
+  allLoaded = data.length < PAGE_SIZE;
+  moreBtn.style.display = allLoaded ? "none" : "inline-flex";
+}
+
+window.applyFilters = () => { fetchBooks(true); };
+window.clearFilters = () => {
+  document.getElementById("search-input").value = "";
+  document.getElementById("min-price").value = "";
+  document.getElementById("max-price").value = "";
+  document.querySelectorAll('#cat-filters input').forEach(c => c.checked = false);
+  document.querySelector('input[name="format"][value=""]').checked = true;
+  document.querySelector('input[name="rating"][value=""]').checked = true;
+  fetchBooks(true);
+};
+window.loadMore = () => { currentPage++; fetchBooks(false); };
+</script>
+</body>
+</html>
